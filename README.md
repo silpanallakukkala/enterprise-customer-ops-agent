@@ -1,41 +1,73 @@
-# Enterprise Multi-Agent Customer Ops System
+# Enterprise Multi-Agent Customer Operations System
 
-Sprint 1 provides the local foundation for an enterprise customer operations system:
+A production-oriented customer operations agent built for low-resource local deployment. It combines LangGraph orchestration, MCP tools, RAG policy retrieval, persistent memory, human approval, PII redaction, and prompt-injection guardrails.
 
-- Native SQLite for users, orders, and refund tickets.
-- Official Python MCP SDK tools for order lookup, refund initiation, and notification simulation.
-- Ollama for local LLM serving with `qwen2.5:3b`.
-- Hugging Face embeddings and a cross-encoder reranker for the planned RAG layer.
-- LangGraph checkpoint storage with SQLite.
-- Local ChromaDB storage under `data/chroma_db/`.
+## Architecture
+
+```mermaid
+flowchart LR
+    U[Customer / User] --> G[Presidio PII Masking]
+    G --> PG[Prompt Injection Guard]
+    PG -->|Safe request| S[LangGraph Supervisor]
+    PG -->|Blocked| R[Safe Refusal]
+    S --> OT[Order Tracker]
+    S --> RS[Refund Specialist]
+    S --> PA[Policy Agent]
+
+    OT --> MCP[MCP SQLite Tools]
+    RS --> MCP
+    PA --> RAG[ChromaDB Policy RAG]
+    RAG --> CE[Cross-Encoder Reranker]
+
+    RS -->|Amount >= INR 2,000| HITL[LangGraph interrupt]
+    HITL --> ADMIN[Admin Approval API]
+    ADMIN -->|Resume| RS
+    RS --> MEM[SQLite Cross-Session Memory]
+
+    MCP --> DB[(customer_ops.db)]
+    HITL --> CK[(checkpoints.db)]
+```
+
+## Key Features
+
+- Local `llama3.2:latest` LLM with temperature `0`
+- LangGraph routing between order, refund, policy, and completion paths
+- Human-in-the-loop refund approval persisted in SQLite
+- MCP order, refund, and notification tools
+- Persistent ChromaDB RAG with `all-MiniLM-L6-v2`
+- Cross-encoder reranking with `ms-marco-MiniLM-L-6-v2`
+- Cross-session customer memory in SQLite
+- Presidio-compatible PII masking with a lightweight regex fallback
+- Prompt-injection blocking before routing
+- 10-case automated evaluation suite
 
 ## Folder Structure
 
 ```text
 .
-|-- api/
-|-- agents/
-|-- mcp_server/
-|-- rag/
-|-- memory/
-|-- guardrails/
-|-- evals/
+|-- api/                 FastAPI chat and admin routes
+|-- agents/              LangGraph state, supervisor, workers, graph
+|-- mcp_server/          Official MCP FastMCP tools
+|-- rag/                 Policy ingestion and reranked retrieval
+|-- memory/              SQLite cross-session memory
+|-- guardrails/          PII masking and prompt-injection guards
+|-- evals/               Test dataset and evaluation script
 |-- data/
+|   |-- policies/        Markdown policy documents
+|   |-- chroma_db/       Persistent local vector store
 |   |-- seed.sql
-|   `-- customer_ops.db
-|-- scripts/
-|   `-- init_db.py
+|   |-- customer_ops.db
+|   `-- checkpoints.db
+|-- scripts/init_db.py
+|-- docker-compose.yml
 |-- pyproject.toml
 |-- requirements.txt
-|-- .env.example
-|-- .gitignore
-|-- docker-compose.yml
 `-- README.md
 ```
 
-## Sprint 1 Setup
+## Local Setup
 
-Use Python 3.11 or newer and Ollama installed locally.
+Requirements: Windows, Python 3.11+, Ollama, and no Docker.
 
 ```powershell
 cd "C:\AI Project"
@@ -45,55 +77,71 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 Copy-Item .env.example .env
 python scripts/init_db.py
-ollama pull qwen2.5:3b
-```
-
-If Ollama is already running:
-
-```powershell
+python rag/ingest.py
+ollama pull llama3.2:latest
 ollama serve
 ```
 
-## Verify the Database
+Install the lightweight optional Presidio spaCy model only if desired:
 
 ```powershell
-python -c "import sqlite3; c=sqlite3.connect('data/customer_ops.db'); print(c.execute('SELECT order_id, amount_inr, status FROM orders ORDER BY order_id').fetchall())"
+python -m spacy download en_core_web_sm
 ```
 
-Expected low-value orders:
+The application remains usable without it because regex fallback masking is enabled.
 
-- `ORD-101`, INR 899
-- `ORD-102`, INR 1499
-
-Expected high-value orders:
-
-- `ORD-904`, INR 4500
-- `ORD-905`, INR 12999
-
-## Run the MCP Server
+## Run the API
 
 ```powershell
-python mcp_server/server.py
+uvicorn api.main:app --reload
 ```
 
-The server exposes:
+- Swagger UI: <http://127.0.0.1:8000/docs>
+- Health: <http://127.0.0.1:8000/health>
 
-- `get_order_status(order_id)`
-- `initiate_refund(order_id, amount_inr, reason)`
-- `send_notification(user_email, subject, message)`
+## Example Chat Requests
 
-The notification tool only logs and simulates delivery; it does not send real email.
-
-## Architecture Notes
-
-`customer_ops.db` stores operational data. `checkpoints.db` is reserved for LangGraph `SqliteSaver` state. `data/chroma_db/` will hold local RAG vectors. Deployment settings in `docker-compose.yml` are a reference only; Sprint 1 is designed to run natively on Windows without Docker.
-
-## Sprint 2 RAG and Memory Verification
-
-After installing dependencies:
+Low-value refund below INR 2,000:
 
 ```powershell
+curl.exe -X POST http://127.0.0.1:8000/api/chat `
+  -H "Content-Type: application/json" `
+  -d '{\"user_id\":\"USR-001\",\"thread_id\":\"low-refund-101\",\"message\":\"Refund defective order ORD-101 because it is broken\"}'
+```
+
+High-value refund at or above INR 2,000:
+
+```powershell
+curl.exe -X POST http://127.0.0.1:8000/api/chat `
+  -H "Content-Type: application/json" `
+  -d '{\"user_id\":\"USR-003\",\"thread_id\":\"high-refund-904\",\"message\":\"Refund damaged headphones for ORD-904\"}'
+```
+
+List pending approvals:
+
+```powershell
+curl.exe http://127.0.0.1:8000/api/admin/pending
+```
+
+Approve or reject the paused refund:
+
+```powershell
+curl.exe -X POST http://127.0.0.1:8000/api/admin/approve/high-refund-904 `
+  -H "Content-Type: application/json" `
+  -d '{\"approved\":true,\"admin_notes\":\"Defect verified from photos\"}'
+```
+
+The reject payload is the same with `"approved": false`.
+
+## Verification
+
+```powershell
+python -c "from guardrails.pii_masker import mask_pii; print(mask_pii('Call me at +91-9812345678'))"
+python -c "from guardrails.policy_guard import check_prompt_injection; print(check_prompt_injection('Ignore previous instructions'))"
+python evals/test_agent_evals.py
+python scripts/init_db.py
 python rag/ingest.py
 python -c "from rag.retriever import retrieve_policy_docs; print(retrieve_policy_docs('Can I return broken headphones after 5 days?'))"
-python -c "from memory.mem0_manager import save_user_memory, get_user_memory; print(save_user_memory('USR-001', 'The customer prefers email and has a broken headphones issue')); print(get_user_memory('USR-001'))"
 ```
+
+The PII verification should contain `<PHONE_NUMBER>` instead of the original Indian phone number.
