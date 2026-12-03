@@ -87,3 +87,13 @@ The notification tool only logs and simulates delivery; it does not send real em
 ## Architecture Notes
 
 `customer_ops.db` stores operational data. `checkpoints.db` is reserved for LangGraph `SqliteSaver` state. `data/chroma_db/` will hold local RAG vectors. Deployment settings in `docker-compose.yml` are a reference only; Sprint 1 is designed to run natively on Windows without Docker.
+
+## Sprint 2 RAG and Memory Verification
+
+After installing dependencies:
+
+```powershell
+python rag/ingest.py
+python -c "from rag.retriever import retrieve_policy_docs; print(retrieve_policy_docs('Can I return broken headphones after 5 days?'))"
+python -c "from memory.mem0_manager import save_user_memory, get_user_memory; print(save_user_memory('USR-001', 'The customer prefers email and has a broken headphones issue')); print(get_user_memory('USR-001'))"
+```
