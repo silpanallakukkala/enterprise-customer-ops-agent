@@ -32,10 +32,10 @@ def _latest_message(state: AgentState) -> str:
 
 def route_by_keywords(message: str) -> str:
     lowered = message.lower()
-    if re.search(r"\brefund|return|cancel order|broken|damaged|defective\b", lowered):
-        return "refund_specialist"
     if re.search(r"\bpolicy|warranty|guarantee|return window|eligible\b", lowered):
         return "policy_agent"
+    if re.search(r"\brefund|return|cancel order|broken|damaged|defective\b", lowered):
+        return "refund_specialist"
     if re.search(r"\bwhere is|track|status|delivery|delivered|order\b", lowered):
         return "order_tracker"
     return "FINISH"

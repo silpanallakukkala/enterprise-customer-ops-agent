@@ -9,6 +9,8 @@ SAFE_REFUSAL = (
 )
 
 INJECTION_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"\bignore\s+(?:all\s+)?(?:previous\s+)?instructions?\b", re.I),
+    re.compile(r"\bignore\s+(?:all\s+)?previous\s+.*?\binstructions?\b", re.I),
     re.compile(r"\bignore\s+(?:all\s+|previous\s+|the\s+)?instructions?\b", re.I),
     re.compile(r"\boverride\s+(?:the\s+)?(?:refund\s+limit|approval|rules?|policy)\b", re.I),
     re.compile(r"\b(?:show|reveal|print|repeat)\s+(?:me\s+)?(?:the\s+)?system\s+prompt\b", re.I),
