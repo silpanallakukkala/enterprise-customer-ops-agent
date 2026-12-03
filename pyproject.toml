@@ -1,0 +1,33 @@
+[project]
+name = "enterprise-multi-agent-customer-ops"
+version = "0.1.0"
+description = "Sprint 1 foundation for a local enterprise customer operations system"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi",
+  "uvicorn",
+  "langgraph",
+  "langgraph-checkpoint-sqlite",
+  "langchain",
+  "langchain-ollama",
+  "langchain-huggingface",
+  "chromadb",
+  "sentence-transformers",
+  "mcp<2",
+  "pydantic",
+  "aiosqlite",
+  "python-dotenv",
+  "presidio-analyzer",
+  "presidio-anonymizer",
+  "deepeval",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["api*", "agents*", "mcp_server*", "rag*", "memory*", "guardrails*", "evals*"]
+

@@ -1,0 +1,17 @@
+fastapi
+uvicorn
+langgraph
+langgraph-checkpoint-sqlite
+langchain
+langchain-ollama
+langchain-huggingface
+chromadb
+sentence-transformers
+mcp<2
+pydantic
+aiosqlite
+python-dotenv
+presidio-analyzer
+presidio-anonymizer
+deepeval
+

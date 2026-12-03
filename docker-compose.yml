@@ -1,0 +1,25 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+
+  customer-ops:
+    image: python:3.11-slim
+    working_dir: /app
+    volumes:
+      - ./:/app
+    env_file:
+      - .env.example
+    command: >
+      sh -c "pip install -r requirements.txt &&
+             python scripts/init_db.py &&
+             python mcp_server/server.py"
+    depends_on:
+      - ollama
+
+volumes:
+  ollama_data:
+
